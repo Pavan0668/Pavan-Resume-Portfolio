@@ -5,53 +5,48 @@ import { useEffect, useRef } from "react";
 declare global {
     interface Window {
         grecaptcha?: {
-            render: (element: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback": () => void; "error-callback": () => void }) => number;
-            reset: (widgetId?: number) => void;
+            ready: (callback: () => void) => void;
+            execute: (siteKey: string, options: { action: string }) => Promise<string>;
         };
     }
 }
 
 export default function Recaptcha({ onToken, resetSignal = 0 }: { onToken: (token: string) => void; resetSignal?: number }) {
-    const containerRef = useRef<HTMLDivElement>(null);
-    const widgetId = useRef<number | undefined>(undefined);
+    const onTokenRef = useRef(onToken);
     const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
     useEffect(() => {
-        if (!siteKey || !containerRef.current) return;
+        onTokenRef.current = onToken;
+    }, [onToken]);
 
-        const render = () => {
-            if (window.grecaptcha && containerRef.current && widgetId.current === undefined) {
-                widgetId.current = window.grecaptcha.render(containerRef.current, {
-                    sitekey: siteKey,
-                    callback: onToken,
-                    "expired-callback": () => onToken(""),
-                    "error-callback": () => onToken(""),
+    useEffect(() => {
+        if (!siteKey) return;
+
+        const execute = () => {
+            if (window.grecaptcha) {
+                window.grecaptcha.ready(() => {
+                    window.grecaptcha?.execute(siteKey, { action: "contact" })
+                        .then((token) => onTokenRef.current(token))
+                        .catch(() => onTokenRef.current(""));
                 });
             }
         };
 
         if (!document.querySelector('script[src^="https://www.google.com/recaptcha/api.js"]')) {
             const script = document.createElement("script");
-            script.src = "https://www.google.com/recaptcha/api.js?render=explicit";
+            script.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`;
             script.async = true;
             script.defer = true;
-            script.onload = render;
+            script.onload = execute;
             document.head.appendChild(script);
         } else {
-            render();
+            execute();
         }
-    }, [onToken, siteKey]);
-
-    useEffect(() => {
-        if (resetSignal > 0 && widgetId.current !== undefined) {
-            window.grecaptcha?.reset(widgetId.current);
-            onToken("");
-        }
-    }, [resetSignal, onToken]);
+    }, [resetSignal, siteKey]);
 
     if (!siteKey) {
         return <p className="text-sm text-red-500">reCAPTCHA is not configured. Add NEXT_PUBLIC_RECAPTCHA_SITE_KEY to .env.local.</p>;
     }
 
-    return <div ref={containerRef} aria-label="Security verification" />;
+    return <p className="text-xs text-foreground/50">Protected by reCAPTCHA. Google&apos;s Privacy Policy and Terms of Service apply.</p>;
 }
