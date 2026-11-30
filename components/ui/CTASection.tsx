@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Send, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import Recaptcha from "@/components/ui/Recaptcha";
 
 type ConsultationStatus = "idle" | "loading" | "success" | "error";
 
@@ -10,6 +11,8 @@ export default function CTASection() {
     const [email, setEmail] = useState("");
     const [status, setStatus] = useState<ConsultationStatus>("idle");
     const [errorMsg, setErrorMsg] = useState("");
+    const [captchaToken, setCaptchaToken] = useState("");
+    const [captchaReset, setCaptchaReset] = useState(0);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -30,6 +33,13 @@ export default function CTASection() {
             return;
         }
 
+        if (!captchaToken) {
+            setErrorMsg("Please complete the reCAPTCHA verification.");
+            setStatus("error");
+            setTimeout(() => setStatus("idle"), 3000);
+            return;
+        }
+
         setStatus("loading");
         setErrorMsg("");
 
@@ -39,7 +49,7 @@ export default function CTASection() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({ email, captchaToken }),
             });
 
             const data = await response.json();
@@ -50,6 +60,8 @@ export default function CTASection() {
 
             setStatus("success");
             setEmail("");
+            setCaptchaToken("");
+            setCaptchaReset((value) => value + 1);
 
             // Reset after success
             setTimeout(() => {
@@ -136,6 +148,7 @@ export default function CTASection() {
                                                     className="w-full h-12 md:h-14 rounded-xl bg-background/50 backdrop-blur-sm px-6 text-foreground placeholder:text-foreground/50 outline-none border border-border focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-inner relative z-10 text-sm md:text-base"
                                                     required
                                                 />
+                                                <Recaptcha onToken={setCaptchaToken} resetSignal={captchaReset} />
                                                 <button
                                                     type="submit"
                                                     className="w-full h-12 md:h-14 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-700 hover:to-cyan-600 text-white font-semibold flex items-center justify-center gap-2 transition-all shadow-[0_4px_14px_rgba(99,102,241,0.4)] hover:shadow-[0_6px_20px_rgba(99,102,241,0.6)] active:scale-[0.98] text-sm md:text-base"

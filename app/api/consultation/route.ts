@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSmtpTransporter, getSmtpConfig, getSmtpConfigError } from "@/lib/mailer";
+import { verifyRecaptcha } from "@/lib/recaptcha";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-        const { email } = body;
+        const { email, captchaToken } = body;
+
+        const captcha = await verifyRecaptcha(captchaToken);
+        if (!captcha.ok) {
+            return NextResponse.json({ error: captcha.error }, { status: 400 });
+        }
 
         // Validate email
         if (!email || typeof email !== "string") {

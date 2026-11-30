@@ -17,6 +17,7 @@ import {
     Loader2,
     AlertCircle,
 } from "lucide-react";
+import Recaptcha from "@/components/ui/Recaptcha";
 
 type FormStatus = "idle" | "loading" | "success" | "error";
 
@@ -288,6 +289,9 @@ export function FAQContactForm() {
     const [formData, setFormData] = useState<FormData>(initialFormData);
     const [errors, setErrors] = useState<FormErrors>({});
     const [status, setStatus] = useState<FormStatus>("idle");
+    const [captchaToken, setCaptchaToken] = useState("");
+    const [captchaReset, setCaptchaReset] = useState(0);
+    const [captchaError, setCaptchaError] = useState("");
     const [shake, setShake] = useState(false);
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -333,6 +337,13 @@ export function FAQContactForm() {
             return;
         }
 
+        if (!captchaToken) {
+            setCaptchaError("Please complete the reCAPTCHA verification.");
+            setShake(true);
+            setTimeout(() => setShake(false), 500);
+            return;
+        }
+
         setStatus("loading");
 
         try {
@@ -341,7 +352,7 @@ export function FAQContactForm() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify(formData),
+                body: JSON.stringify({ ...formData, captchaToken }),
             });
 
             const data = await response.json();
@@ -352,6 +363,8 @@ export function FAQContactForm() {
 
             setStatus("success");
             setFormData(initialFormData);
+            setCaptchaToken("");
+            setCaptchaReset((value) => value + 1);
 
             // Reset after success
             setTimeout(() => {
@@ -522,6 +535,11 @@ export function FAQContactForm() {
                                                 required
                                                 textarea
                                             />
+
+                                            <div className="space-y-2">
+                                                <Recaptcha onToken={(token) => { setCaptchaToken(token); setCaptchaError(""); }} resetSignal={captchaReset} />
+                                                {captchaError && <p className="text-sm text-red-500">{captchaError}</p>}
+                                            </div>
 
                                             <MagneticSubmitButton status={status} onClick={() => {}} />
                                         </motion.form>
